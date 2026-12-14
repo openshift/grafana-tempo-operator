@@ -355,6 +355,19 @@ func (v *validator) validateServiceAccount(ctx context.Context, tempo v1alpha1.T
 func (v *validator) validateStorage(ctx context.Context, tempo v1alpha1.TempoStack) (admission.Warnings, field.ErrorList) {
 	var warnings admission.Warnings
 
+	// Check the spec field before resolving storage params, which returns early if the storage secret does not exist yet.
+	// Otherwise users could skip this check by creating the CR before the secret, and the operator would still create the CredentialsRequest later.
+	// This relies on the token-cco credential mode never being inferred from the storage secret, which can be modified later without running this webhook.
+	if tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+		err := validateCredentialsRequestPermission(ctx, v.client, tempo.Namespace)
+		if err != nil {
+			return nil, field.ErrorList{field.Forbidden(
+				field.NewPath("spec").Child("storage").Child("secret").Child("credentialMode"),
+				fmt.Sprintf("Cannot use the %s credential mode: %v", v1alpha1.CredentialModeTokenCCO, err),
+			)}
+		}
+	}
+
 	params, errs := storage.GetStorageParamsForTempoStack(ctx, v.client, tempo)
 	if len(errs) == 1 && (strings.HasPrefix(errs[0].Detail, storage.ErrFetchingSecret) || strings.HasPrefix(errs[0].Detail, storage.ErrFetchingConfigMap)) {
 		// Do not fail the validation if the storage secret or TLS CA ConfigMap is not found, the user can create these objects later.

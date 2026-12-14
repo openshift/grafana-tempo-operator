@@ -353,3 +353,142 @@ func TestValidateMonolithicMultitenancyOpenShiftModeDenied(t *testing.T) {
 	)}, errs)
 	assertTokenReviewSAR(t, recorder)
 }
+
+// token-cco credential mode
+
+func assertCredentialsRequestSAR(t *testing.T, recorder *sarRecorder) {
+	require.Len(t, recorder.reviews, 1)
+	sar := recorder.reviews[0]
+	assert.Equal(t, "alice", sar.Spec.User)
+	assert.Equal(t, []string{"dev"}, sar.Spec.Groups)
+	assert.Equal(t, map[string]authorizationv1.ExtraValue{"scopes": {"user:full"}}, sar.Spec.Extra)
+	assert.Equal(t, &authorizationv1.ResourceAttributes{
+		Namespace: "ns1",
+		Group:     "cloudcredential.openshift.io",
+		Resource:  "credentialsrequests",
+		Verb:      "create",
+	}, sar.Spec.ResourceAttributes)
+}
+
+func TestValidateCredentialsRequestPermissionDenied(t *testing.T) {
+	recorder := &sarRecorder{allowed: false}
+	err := validateCredentialsRequestPermission(newAdmissionContext(), recorder, "ns1")
+
+	require.EqualError(t, err, "user alice does not have permission to create credentialsrequests.cloudcredential.openshift.io in namespace ns1")
+	assertCredentialsRequestSAR(t, recorder)
+}
+
+func TestValidateStorageCredentialModeTempoStack(t *testing.T) {
+	newTempo := func(mode v1alpha1.CredentialMode) v1alpha1.TempoStack {
+		return v1alpha1.TempoStack{
+			ObjectMeta: metav1.ObjectMeta{Name: "simplest", Namespace: "ns1"},
+			Spec: v1alpha1.TempoStackSpec{
+				Storage: v1alpha1.ObjectStorageSpec{
+					Secret: v1alpha1.ObjectStorageSecretSpec{Name: "storage", Type: "s3", CredentialMode: mode},
+				},
+			},
+		}
+	}
+
+	tests := []struct {
+		name        string
+		mode        v1alpha1.CredentialMode
+		allowed     bool
+		expectedSAR bool
+		expectedErr string
+	}{
+		{
+			name: "static mode requires no permission",
+			mode: v1alpha1.CredentialModeStatic,
+		},
+		{
+			name: "inferred mode requires no permission",
+			mode: "",
+		},
+		{
+			name:        "token-cco mode allowed",
+			mode:        v1alpha1.CredentialModeTokenCCO,
+			allowed:     true,
+			expectedSAR: true,
+		},
+		{
+			name:        "token-cco mode denied",
+			mode:        v1alpha1.CredentialModeTokenCCO,
+			expectedSAR: true,
+			expectedErr: "Cannot use the token-cco credential mode: user alice does not have permission to create credentialsrequests.cloudcredential.openshift.io in namespace ns1",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := &sarRecorder{allowed: test.allowed}
+			v := &validator{client: recorder}
+
+			_, errs := v.validateStorage(newAdmissionContext(), newTempo(test.mode))
+
+			if test.expectedErr == "" {
+				assert.Empty(t, errs)
+			} else {
+				assert.Equal(t, field.ErrorList{field.Forbidden(
+					field.NewPath("spec", "storage", "secret", "credentialMode"),
+					test.expectedErr,
+				)}, errs)
+			}
+
+			if !test.expectedSAR {
+				assert.Empty(t, recorder.reviews)
+				return
+			}
+			assertCredentialsRequestSAR(t, recorder)
+		})
+	}
+}
+
+func TestValidateStorageCredentialModeTempoMonolithicDenied(t *testing.T) {
+	recorder := &sarRecorder{allowed: false}
+	v := &monolithicValidator{client: recorder}
+	tempo := v1alpha1.TempoMonolithic{
+		ObjectMeta: metav1.ObjectMeta{Name: "simplest", Namespace: "ns1"},
+		Spec: v1alpha1.TempoMonolithicSpec{
+			Storage: &v1alpha1.MonolithicStorageSpec{
+				Traces: v1alpha1.MonolithicTracesStorageSpec{
+					Backend: v1alpha1.MonolithicTracesStorageBackendS3,
+					S3: &v1alpha1.MonolithicTracesStorageS3Spec{
+						CredentialMode: v1alpha1.CredentialModeTokenCCO,
+					},
+				},
+			},
+		},
+	}
+
+	_, errs := v.validateStorage(newAdmissionContext(), tempo)
+
+	assert.Equal(t, field.ErrorList{field.Forbidden(
+		field.NewPath("spec", "storage", "traces", "s3", "credentialMode"),
+		"Cannot use the token-cco credential mode: user alice does not have permission to create credentialsrequests.cloudcredential.openshift.io in namespace ns1",
+	)}, errs)
+	assertCredentialsRequestSAR(t, recorder)
+}
+
+func TestValidateStorageCredentialModeTempoMonolithicNoS3(t *testing.T) {
+	recorder := &sarRecorder{allowed: false}
+	v := &monolithicValidator{client: recorder}
+	tempo := v1alpha1.TempoMonolithic{
+		ObjectMeta: metav1.ObjectMeta{Name: "simplest", Namespace: "ns1"},
+		Spec: v1alpha1.TempoMonolithicSpec{
+			Storage: &v1alpha1.MonolithicStorageSpec{
+				// The S3 credential mode is ignored if the backend is not S3, the operator won't create a CredentialsRequest.
+				Traces: v1alpha1.MonolithicTracesStorageSpec{
+					Backend: v1alpha1.MonolithicTracesStorageBackendMemory,
+					S3: &v1alpha1.MonolithicTracesStorageS3Spec{
+						CredentialMode: v1alpha1.CredentialModeTokenCCO,
+					},
+				},
+			},
+		},
+	}
+
+	_, errs := v.validateStorage(newAdmissionContext(), tempo)
+	assert.Empty(t, errs)
+	assert.Empty(t, recorder.reviews)
+}

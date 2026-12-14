@@ -125,6 +125,24 @@ func validateGatewayOpenShiftModeRBAC(ctx context.Context, client client.Client)
 	return checkSubjectAccessReviews(ctx, client, req.UserInfo, sars)
 }
 
+// validateCredentialsRequestPermission checks if the user requesting the change on the CR
+// has permission to create the CredentialsRequest which the operator would create on their behalf
+// when selecting the token-cco credential mode.
+func validateCredentialsRequestPermission(ctx context.Context, client client.Client, namespace string) error {
+	req, err := admission.RequestFromContext(ctx)
+	if err != nil {
+		return err
+	}
+
+	rules := []rbacv1.PolicyRule{{
+		APIGroups: []string{"cloudcredential.openshift.io"},
+		Resources: []string{"credentialsrequests"},
+		Verbs:     []string{"create"},
+	}}
+	sars := subjectAccessReviewsForRules(req.UserInfo, namespace, rules)
+	return checkSubjectAccessReviews(ctx, client, req.UserInfo, sars)
+}
+
 // validatePodCreatePermission checks if the user requesting the change on the CR
 // has permission to create pods in the given namespace.
 //

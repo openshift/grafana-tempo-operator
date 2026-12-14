@@ -38,6 +38,10 @@ func extractGoogleCredentialSource(secret *corev1.Secret) (sourceFile, sourceTyp
 	return credentialsFile.CredentialsSource.File, credentialsFile.CredentialsType, nil
 }
 
+// discoverGCSCredentialType infers the credential mode from the fields of the storage secret.
+//
+// It must never return the token-cco credential mode: the validating webhooks check that the user
+// may create CredentialsRequests only if token-cco is set explicitly in the CR (see validateCredentialsRequestPermission).
 func discoverGCSCredentialType(storageSecret corev1.Secret, path *field.Path) (v1alpha1.CredentialMode, field.ErrorList) {
 	// Check if correct credential source is used
 	_, credentialType, err := extractGoogleCredentialSource(&storageSecret)

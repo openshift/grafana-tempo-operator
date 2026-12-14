@@ -46,6 +46,10 @@ var s3LongLivedDiscoveryFields = []string{
 	"access_key_secret",
 }
 
+// discoverS3CredentialType infers the credential mode from the fields of the storage secret.
+//
+// It must never return the token-cco credential mode: the validating webhooks check that the user
+// may create CredentialsRequests only if token-cco is set explicitly in the CR (see validateCredentialsRequestPermission).
 func discoverS3CredentialType(storageSecret corev1.Secret, path *field.Path) (v1alpha1.CredentialMode, field.ErrorList) {
 
 	var isShortLived bool
