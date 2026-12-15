@@ -89,7 +89,7 @@ func (v *monolithicValidator) validateTempoMonolithic(ctx context.Context, tempo
 	addValidationResults(v.validateStorage(ctx, tempo))
 	errors = append(errors, v.validateJaegerUI(tempo)...)
 	addValidationResults(v.validateMultitenancy(ctx, tempo))
-	errors = append(errors, v.validateObservability(tempo)...)
+	errors = append(errors, v.validateObservability(ctx, tempo)...)
 	errors = append(errors, v.validatePodOverrides(ctx, tempo)...)
 	errors = append(errors, v.validateServiceAccount(ctx, tempo)...)
 	errors = append(errors, v.validateConflictWithTempoStack(ctx, tempo)...)
@@ -221,7 +221,7 @@ func (v *monolithicValidator) validateMultitenancy(ctx context.Context, tempo te
 	return nil, nil
 }
 
-func (v *monolithicValidator) validateObservability(tempo tempov1alpha1.TempoMonolithic) field.ErrorList {
+func (v *monolithicValidator) validateObservability(ctx context.Context, tempo tempov1alpha1.TempoMonolithic) field.ErrorList {
 	if tempo.Spec.Observability == nil {
 		return nil
 	}
@@ -277,6 +277,16 @@ func (v *monolithicValidator) validateObservability(tempo tempov1alpha1.TempoMon
 				tempo.Spec.Observability.Grafana.DataSource.Enabled,
 				"creating a data source for Tempo is not support if the gateway is enabled",
 			)}
+		}
+
+		if tempo.Spec.Observability.Grafana.DataSource != nil && tempo.Spec.Observability.Grafana.DataSource.Enabled {
+			err := validateGrafanaDatasourcePermission(ctx, v.client, tempo.Namespace)
+			if err != nil {
+				return field.ErrorList{field.Forbidden(
+					grafanaBase.Child("dataSource", "enabled"),
+					fmt.Sprintf("Cannot create a data source for Tempo: %v", err),
+				)}
+			}
 		}
 	}
 

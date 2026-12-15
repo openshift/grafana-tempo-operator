@@ -492,3 +492,119 @@ func TestValidateStorageCredentialModeTempoMonolithicNoS3(t *testing.T) {
 	assert.Empty(t, errs)
 	assert.Empty(t, recorder.reviews)
 }
+
+// Grafana data source
+
+func assertGrafanaDatasourceSAR(t *testing.T, recorder *sarRecorder) {
+	require.Len(t, recorder.reviews, 1)
+	sar := recorder.reviews[0]
+	assert.Equal(t, "alice", sar.Spec.User)
+	assert.Equal(t, []string{"dev"}, sar.Spec.Groups)
+	assert.Equal(t, map[string]authorizationv1.ExtraValue{"scopes": {"user:full"}}, sar.Spec.Extra)
+	assert.Equal(t, &authorizationv1.ResourceAttributes{
+		Namespace: "ns1",
+		Group:     "grafana.integreatly.org",
+		Resource:  "grafanadatasources",
+		Verb:      "create",
+	}, sar.Spec.ResourceAttributes)
+}
+
+func TestValidateGrafanaDatasourcePermissionDenied(t *testing.T) {
+	recorder := &sarRecorder{allowed: false}
+	err := validateGrafanaDatasourcePermission(newAdmissionContext(), recorder, "ns1")
+
+	require.EqualError(t, err, "user alice does not have permission to create grafanadatasources.grafana.integreatly.org in namespace ns1")
+	assertGrafanaDatasourceSAR(t, recorder)
+}
+
+func TestValidateObservabilityGrafanaDatasourceTempoStack(t *testing.T) {
+	newTempo := func(createDatasource bool) v1alpha1.TempoStack {
+		return v1alpha1.TempoStack{
+			ObjectMeta: metav1.ObjectMeta{Name: "simplest", Namespace: "ns1"},
+			Spec: v1alpha1.TempoStackSpec{
+				Observability: v1alpha1.ObservabilitySpec{
+					Grafana: v1alpha1.GrafanaConfigSpec{CreateDatasource: createDatasource},
+				},
+			},
+		}
+	}
+
+	tests := []struct {
+		name             string
+		createDatasource bool
+		allowed          bool
+		expectedSAR      bool
+		expectedErr      string
+	}{
+		{
+			name: "data source disabled requires no permission",
+		},
+		{
+			name:             "data source enabled allowed",
+			createDatasource: true,
+			allowed:          true,
+			expectedSAR:      true,
+		},
+		{
+			name:             "data source enabled denied",
+			createDatasource: true,
+			expectedSAR:      true,
+			expectedErr:      "Cannot create a data source for Tempo: user alice does not have permission to create grafanadatasources.grafana.integreatly.org in namespace ns1",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := &sarRecorder{allowed: test.allowed}
+			v := &validator{
+				client:     recorder,
+				ctrlConfig: configv1alpha1.ProjectConfig{Gates: configv1alpha1.FeatureGates{GrafanaOperator: true}},
+			}
+
+			errs := v.validateObservability(newAdmissionContext(), newTempo(test.createDatasource))
+
+			if test.expectedErr == "" {
+				assert.Empty(t, errs)
+			} else {
+				assert.Equal(t, field.ErrorList{field.Forbidden(
+					field.NewPath("spec", "observability", "grafana", "createDatasource"),
+					test.expectedErr,
+				)}, errs)
+			}
+
+			if !test.expectedSAR {
+				assert.Empty(t, recorder.reviews)
+				return
+			}
+			assertGrafanaDatasourceSAR(t, recorder)
+		})
+	}
+}
+
+func TestValidateObservabilityGrafanaDatasourceTempoMonolithicDenied(t *testing.T) {
+	recorder := &sarRecorder{allowed: false}
+	v := &monolithicValidator{
+		client:     recorder,
+		ctrlConfig: configv1alpha1.ProjectConfig{Gates: configv1alpha1.FeatureGates{GrafanaOperator: true}},
+	}
+	tempo := v1alpha1.TempoMonolithic{
+		ObjectMeta: metav1.ObjectMeta{Name: "simplest", Namespace: "ns1"},
+		Spec: v1alpha1.TempoMonolithicSpec{
+			Observability: &v1alpha1.MonolithicObservabilitySpec{
+				Grafana: &v1alpha1.MonolithicObservabilityGrafanaSpec{
+					DataSource: &v1alpha1.MonolithicObservabilityGrafanaDataSourceSpec{
+						Enabled: true,
+					},
+				},
+			},
+		},
+	}
+
+	errs := v.validateObservability(newAdmissionContext(), tempo)
+
+	assert.Equal(t, field.ErrorList{field.Forbidden(
+		field.NewPath("spec", "observability", "grafana", "dataSource", "enabled"),
+		"Cannot create a data source for Tempo: user alice does not have permission to create grafanadatasources.grafana.integreatly.org in namespace ns1",
+	)}, errs)
+	assertGrafanaDatasourceSAR(t, recorder)
+}

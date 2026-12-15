@@ -143,6 +143,26 @@ func validateCredentialsRequestPermission(ctx context.Context, client client.Cli
 	return checkSubjectAccessReviews(ctx, client, req.UserInfo, sars)
 }
 
+// validateGrafanaDatasourcePermission checks if the user requesting the change on the CR
+// has permission to create the GrafanaDatasource which the operator would create on their behalf
+// when enabling the Grafana data source.
+//
+// The GrafanaDatasource allows cross-namespace imports, i.e. it gets registered in Grafana instances in other namespaces.
+func validateGrafanaDatasourcePermission(ctx context.Context, client client.Client, namespace string) error {
+	req, err := admission.RequestFromContext(ctx)
+	if err != nil {
+		return err
+	}
+
+	rules := []rbacv1.PolicyRule{{
+		APIGroups: []string{"grafana.integreatly.org"},
+		Resources: []string{"grafanadatasources"},
+		Verbs:     []string{"create"},
+	}}
+	sars := subjectAccessReviewsForRules(req.UserInfo, namespace, rules)
+	return checkSubjectAccessReviews(ctx, client, req.UserInfo, sars)
+}
+
 // validatePodCreatePermission checks if the user requesting the change on the CR
 // has permission to create pods in the given namespace.
 //
