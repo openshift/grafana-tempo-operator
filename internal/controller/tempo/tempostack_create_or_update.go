@@ -37,26 +37,8 @@ func (r *TempoStackReconciler) createOrUpdate(ctx context.Context, tempo v1alpha
 
 	tokenCCOAuthEnv := cloudcredentials.DiscoverTokenCCOAuthConfig()
 
-	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit
-	// if is not set at this point, we need to clean up resources.
-	if tokenCCOAuthEnv != nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
-
-		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, tokenCCOAuthEnv)
-		if err != nil {
-			return err
-		}
-
-		ownedCCOObjects, err := r.findCCOOwnedByTempoOperator(ctx, tempo)
-		if err != nil {
-			return err
-		}
-
-		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
-
-		if err != nil {
-			return err
-		}
-	} else if tokenCCOAuthEnv == nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit.
+	if tokenCCOAuthEnv == nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
 		return &status.ConfigurationError{
 			Reason: v1alpha1.ReasonInvalidStorageConfig,
 			Message: listFieldErrors(
@@ -78,6 +60,31 @@ func (r *TempoStackReconciler) createOrUpdate(ctx context.Context, tempo v1alpha
 		return &status.ConfigurationError{
 			Reason:  v1alpha1.ReasonInvalidStorageConfig,
 			Message: listFieldErrors(errs),
+		}
+	}
+
+	// The CredentialsRequest is built after the storage configuration has been validated, because
+	// the requested cloud permissions are scoped to the bucket read from the storage secret.
+	if tokenCCOAuthEnv != nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+		var bucket string
+		if params.StorageParams.S3 != nil {
+			bucket = params.StorageParams.S3.Bucket
+		}
+
+		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, bucket, tokenCCOAuthEnv)
+		if err != nil {
+			return err
+		}
+
+		ownedCCOObjects, err := r.findCCOOwnedByTempoOperator(ctx, tempo)
+		if err != nil {
+			return err
+		}
+
+		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
+
+		if err != nil {
+			return err
 		}
 	}
 
