@@ -12,13 +12,13 @@ spec:
     try:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-create.sh tmmono chainsaw-awssts-mono
+        content: ../_common/aws-sts-bucket.sh create tempo-tmmono
     - assert:
         file: 00-aws-sts-s3-create-assert.yaml
     cleanup:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-delete.sh tmmono chainsaw-awssts-mono
+        content: ../_common/aws-sts-bucket.sh delete
   - name: Install Tempo Monolithic
     try:
     - apply:

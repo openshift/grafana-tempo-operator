@@ -7,44 +7,32 @@ metadata:
 spec:
   # We need to run this test serially cause the operator is restarted after patching the operator subscription with ROLEARN
   concurrent: false
-  description: Test TempoStack support for AWS S3 using STS and operator env config feature. This test is meant to be run from OpenShift CI as it depends on the credentials from CI.
+  description: Test TempoStack support for AWS S3 using STS. This test is meant to be run from OpenShift CI as it depends on the credentials from CI.
   namespace: chainsaw-awscco-tempo
   steps:
   - name: Create AWS S3 bucket, IAM policy and role required for STS
     try:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-create.sh tmcco chainsaw-awscco-tempo
+        content: ../_common/aws-sts-bucket.sh create tempo-tmcco
     - assert:
         file: 00-aws-sts-s3-create-assert.yaml
     cleanup:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-delete.sh tmcco chainsaw-awscco-tempo
-  - name: Verify operator env config feature
+        content: ../_common/aws-sts-bucket.sh delete
+  - name: Configure the operator with the IAM role ARN
     try:
-    - command:
-        entrypoint: oc
-        args:
-        - get
-        - pods
-        - -A
-        - -l control-plane=controller-manager
-        - -l app.kubernetes.io/name=tempo-operator
-        - -o
-        - jsonpath={.items[0].metadata.namespace}
-        outputs:
-        - name: TEMPO_NAMESPACE
-          value: ($stdout)
     - script:
-        env:
-        - name: TEMPO_NAMESPACE
-          value: ($TEMPO_NAMESPACE)
+        timeout: 5m
         content: |
-          # Verify the LEADER_ELECTION_RESOURCE_NAME env var is set in the deployment
-          oc get deployment tempo-operator-controller -n "$TEMPO_NAMESPACE" -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="LEADER_ELECTION_RESOURCE_NAME")].value}' | grep -q "tempo-operator-leader-aws-sts-test"
-    - assert:
-        file: 01-env-config-assert.yaml
+          set -eu
+          ROLE_ARN=$(oc get secret aws-sts -n "$NAMESPACE" -o jsonpath='{.data.role_arn}' | base64 -d)
+          ../_common/operator-rolearn.sh setup "$ROLE_ARN"
+    cleanup:
+    - script:
+        timeout: 5m
+        content: ../_common/operator-rolearn.sh cleanup
   - name: Install TempoStack
     try:
     - apply:

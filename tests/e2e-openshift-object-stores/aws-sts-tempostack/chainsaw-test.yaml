@@ -2,7 +2,6 @@ apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
   name: aws-sts-tempostack
-  
   labels:
     type: aws-sts
 spec:
@@ -13,13 +12,13 @@ spec:
     try:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-create.sh tmstack chainsaw-awssts-tempo
+        content: ../_common/aws-sts-bucket.sh create tempo-tmstack
     - assert:
         file: 00-aws-sts-s3-create-assert.yaml
     cleanup:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-delete.sh tmstack chainsaw-awssts-tempo
+        content: ../_common/aws-sts-bucket.sh delete
   - name: Install TempoStack
     try:
     - apply:

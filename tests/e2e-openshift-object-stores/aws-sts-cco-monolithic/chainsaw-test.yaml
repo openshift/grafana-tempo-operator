@@ -14,13 +14,25 @@ spec:
     try:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-create.sh tmonocco chainsaw-awscco-mono
+        content: ../_common/aws-sts-bucket.sh create tempo-tmonocco
     - assert:
         file: 00-aws-sts-s3-create-assert.yaml
     cleanup:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-delete.sh tmonocco chainsaw-awscco-mono
+        content: ../_common/aws-sts-bucket.sh delete
+  - name: Configure the operator with the IAM role ARN
+    try:
+    - script:
+        timeout: 5m
+        content: |
+          set -eu
+          ROLE_ARN=$(oc get secret aws-sts -n "$NAMESPACE" -o jsonpath='{.data.role_arn}' | base64 -d)
+          ../_common/operator-rolearn.sh setup "$ROLE_ARN"
+    cleanup:
+    - script:
+        timeout: 5m
+        content: ../_common/operator-rolearn.sh cleanup
   - name: Install Tempo Monolithic
     try:
     - apply:

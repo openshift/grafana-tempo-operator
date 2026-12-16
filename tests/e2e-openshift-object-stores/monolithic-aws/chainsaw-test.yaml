@@ -8,13 +8,13 @@ spec:
     try:
     - script:
         timeout: 5m
-        content: ./bucket.sh create
+        content: ../_common/aws-static-bucket.sh create
     - assert:
         file: 00-assert.yaml
     cleanup:
     - script:
         timeout: 5m
-        content: ./bucket.sh delete
+        content: ../_common/aws-static-bucket.sh delete
   - name: step-01
     try:
     - apply:
