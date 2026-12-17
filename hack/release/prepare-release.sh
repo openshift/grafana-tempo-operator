@@ -68,7 +68,7 @@ make chlog-update OPERATOR_VERSION="$VERSION"
 info "committing to $BRANCH"
 git checkout --quiet -b "$BRANCH"
 git add -A
-git commit --quiet --gpg-sign -m "$TITLE"
+git commit --quiet --gpg-sign -s -m "$TITLE"
 git --no-pager show --stat HEAD
 
 if [[ "$DRY_RUN" == "true" ]]; then
