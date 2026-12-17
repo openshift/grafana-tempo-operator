@@ -4,27 +4,24 @@ This file provides guidance to AI assistants when working with code in this repo
 
 ## Project Overview
 
-The Tempo Operator is a Kubernetes operator for managing [Grafana Tempo](https://github.com/grafana/tempo), an open-source distributed tracing backend. It automates deployment, configuration, and management of Tempo clusters in Kubernetes environments including OpenShift.
+The Tempo Operator is a Kubernetes operator for managing [Grafana Tempo](https://github.com/grafana/tempo), a distributed tracing backend, on Kubernetes and OpenShift.
 
-## Architecture
+**Custom Resources** (`api/tempo/v1alpha1`):
+- `TempoStack`: microservices deployment, one workload per component (see below).
+- `TempoMonolithic`: single-pod deployment (`internal/manifests/monolithic`).
 
-**Core Components:**
-- **TempoStack CR**: Primary custom resource defining a microservices Tempo deployment
-- **TempoMonolithic CR**: Monolithic Tempo deployment for development/testing
-- **Gateway**: Handles authentication, authorization, and multi-tenancy
-- **Query Frontend**: Distributes query requests among the queriers. Jaeger UI is deployed in the same pod.
-- **Distributor**: Receives and distributes traces to the ingesters
-- **Ingester**: Batches trace data into blocks and writes them to storage
-- **Querier**: Reads traces from storage and ingester cache
-- **Compactor**: Compacts and deduplicates trace data in storage
+Operator configuration types live in `api/config/v1alpha1`; operator logic in `internal/`.
 
-**Directory Structure:**
-- `cmd/`: Application entry point
-- `api/`: CRD definitions (`tempo/v1alpha1`, `config/v1alpha1`)
-- `internal/`: Core operator logic
-- `config/`: Kubernetes deployment configurations and overlays
-- `tests/`: End-to-end test suites
-- `hack/`: Development and build automation scripts
+**TempoStack components** (manifests in `internal/manifests/<component>/`):
+- **Gateway** (optional): authentication, authorization and multi-tenancy in front of the distributor and query-frontend.
+- **Distributor**: receives traces and forwards them to the ingesters.
+- **Ingester** (StatefulSet): batches traces into blocks and writes them to object storage.
+- **Query-frontend**: splits queries and distributes them to the queriers. Jaeger UI runs in the same pod.
+- **Querier**: reads traces from the ingesters and object storage.
+- **Compactor**: compacts and deduplicates blocks in object storage.
+- **Metrics-generator** (optional): derives metrics from ingested spans.
+
+Write path: gateway → distributor → ingester → storage. Read path: gateway → query-frontend → querier → ingester and storage.
 
 ## Changelog
 
@@ -32,74 +29,45 @@ Every PR that affects user-facing behavior must include a changelog entry. Creat
 
 ## Development Commands
 
-### Build and Test
 ```bash
 make build              # Build operator binary
-make test               # Run unit tests
 make lint               # Run golangci-lint
 make fmt                # Format Go code
+make reset              # Regenerate all generated files (code, manifests, bundle, API docs)
 ```
 
-### Code Generation
-```bash
-make reset              # Update all generated files
-```
+After changing anything under `api/` or `config/`, run `make reset` and commit the result. CI fails if generated files are out of date.
 
 ### Development Deployment
 Use the `/deploy` skill, or invoke the script directly:
 ```bash
-.claude/skills/deploy/deploy.sh
+hack/deploy-tempo-operator.sh
 ```
 
 ### Testing
+
+Unit tests use testify; the controller, webhook and gateway handler suites use Ginkgo with envtest.
+
 ```bash
-# Unit tests
-make test
-
-# Run end-to-end tests. These run on Kubernetes and OpenShift.
-make e2e
-
-# Upgrade tests
-make e2e-upgrade
-
-# Run OpenShift-specific tests.
-# This command may run up to 30 minutes, adjust the command timeout accordingly.
-make e2e-openshift
-
-# Run a single e2e test
-chainsaw test --test-dir ./tests/e2e/reconcile
-
-# Run a single e2e test and keep the objects to allow debugging
-chainsaw test --test-dir ./tests/e2e/reconcile --skip-delete
-
-# Single test execution example
-go test ./internal/manifests/... -run TestManifests
+make test                                     # All unit tests (sets up envtest)
+go test ./internal/manifests/... -run TestX   # Single test (packages without envtest)
 ```
 
-## Configuration
+E2E tests use [Chainsaw](https://github.com/kyverno/chainsaw). See `tests/CLAUDE.md` for details.
 
-**Custom Resources:**
-- `TempoStack`: Production-ready distributed Tempo deployment
-- `TempoMonolithic`: Monolithic deployment for development/testing
+```bash
+make e2e                                      # Kubernetes and OpenShift
+make e2e TEST_DIR=./tests/e2e/reconcile       # Single test
+make e2e-upgrade                              # Upgrade tests
+make e2e-openshift                            # OpenShift only; may take up to 30 minutes, adjust the command timeout
+```
 
-## Important Technical Details
+To keep test resources for debugging, run chainsaw directly with `--skip-delete` (`bin/chainsaw-<version> test --test-dir <dir> --skip-delete`).
 
-**Versioning:** Component versions are managed in the Makefile (TEMPO_VERSION, JAEGER_QUERY_VERSION, etc.)
+## Technical Details
 
-**Image Management:** All container images are configurable via environment variables in the manager deployment
-
-**Webhook Configuration:** Admission webhooks for validation and mutation are automatically configured when deployed via manifests (disabled in `make run`)
-
-**Dependencies:**
-- Kubernetes
-- OpenShift (for OpenShift deployments)
-- cert-manager (for TLS certificate management)
-- Object storage (S3-compatible)
-
-**Testing Framework:**
-- Unit tests: Ginkgo/Gomega
-- E2E tests: Chainsaw test runner
-
-**Bundle Variants:**
-- `community`: Standard Kubernetes deployment
-- `openshift`: OpenShift-specific features and configurations
+- **Versions:** component versions are set in the Makefile (`TEMPO_VERSION`, `JAEGER_QUERY_VERSION`, `TEMPO_GATEWAY_VERSION`, ...).
+- **Images:** all operand images are configurable via `RELATED_IMAGE_*` environment variables on the manager deployment (`config/manager/manager.yaml`).
+- **Webhooks:** enabled when deployed via manifests; disabled in `make run`.
+- **Bundle variants:** `BUNDLE_VARIANT=community` (default, Kubernetes) or `openshift`, matching `config/overlays/`.
+- **Dependencies:** cert-manager provides webhook certificates when deploying via `make deploy` (not needed for OLM installs).
