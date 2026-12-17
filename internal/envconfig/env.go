@@ -49,8 +49,9 @@ var featureGates = []featureGateDef{
 		cfg.Gates.GRPCEncryption = enabled
 	}},
 
-	{featureGateTempoTLSCurvePreferences, func(cfg *configv1alpha1.ProjectConfig, enabled bool) {
-		cfg.Gates.Tempo.TLSCurvePreferences = enabled
+	// Deprecated: curve preferences are always applied, the gate is accepted but ignored.
+	{featureGateTempoTLSCurvePreferences, func(_ *configv1alpha1.ProjectConfig, _ bool) {
+		setupLog.Info("feature gate is deprecated and ignored, TLS curve preferences are always applied to Tempo components", "gate", featureGateTempoTLSCurvePreferences)
 	}},
 
 	// Operators & Observability feature gates.

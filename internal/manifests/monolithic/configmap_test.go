@@ -694,6 +694,7 @@ server:
   http_listen_address: 0.0.0.0
   grpc_listen_address: localhost
   http_server_read_timeout: 30s
+  tls_curve_preferences: X25519MLKEM768,CurveP256,X25519
   http_server_write_timeout: 30s
   http_tls_config:
     cert_file: /var/run/tls/server/tls.crt
@@ -758,7 +759,6 @@ func TestBuildTempoConfigTempoTLSCurvePreferences(t *testing.T) {
 		CtrlConfig: configv1alpha1.ProjectConfig{
 			Gates: configv1alpha1.FeatureGates{
 				HTTPEncryption: true,
-				Tempo:          configv1alpha1.TempoFeatureGates{TLSCurvePreferences: true},
 			},
 		},
 		Tempo: v1alpha1.TempoMonolithic{

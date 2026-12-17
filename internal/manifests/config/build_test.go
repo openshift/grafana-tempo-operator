@@ -1505,6 +1505,7 @@ internal_server:
     key_file: /var/run/tls/server/tls.key
   tls_min_version: VersionTLS12
   tls_cipher_suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  tls_curve_preferences: X25519MLKEM768,X25519,CurveP256,CurveP384
 server:
   grpc_server_max_recv_msg_size: 4194304
   grpc_server_max_send_msg_size: 4194304
@@ -1514,6 +1515,7 @@ server:
   log_format: logfmt
   tls_min_version: VersionTLS12
   tls_cipher_suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  tls_curve_preferences: X25519MLKEM768,X25519,CurveP256,CurveP384
   grpc_tls_config:
     cert_file: /var/run/tls/server/tls.crt
     client_auth_type: RequireAndVerifyClientCert
@@ -1786,6 +1788,7 @@ internal_server:
     key_file: /var/run/tls/server/tls.key
   tls_min_version: VersionTLS12
   tls_cipher_suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  tls_curve_preferences: CurveP256
 server:
   grpc_server_max_recv_msg_size: 4194304
   grpc_server_max_send_msg_size: 4194304
@@ -1795,6 +1798,7 @@ server:
   log_format: logfmt
   tls_min_version: VersionTLS12
   tls_cipher_suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  tls_curve_preferences: CurveP256
   grpc_tls_config:
     cert_file: /var/run/tls/server/tls.crt
     client_auth_type: RequireAndVerifyClientCert
@@ -3190,7 +3194,6 @@ func TestBuildConfigurationTempoTLSCurvePreferences(t *testing.T) {
 			Gates: configv1alpha1.FeatureGates{
 				HTTPEncryption: true,
 				GRPCEncryption: true,
-				Tempo:          configv1alpha1.TempoFeatureGates{TLSCurvePreferences: true},
 			},
 		},
 		Tempo: v1alpha1.TempoStack{

@@ -206,10 +206,6 @@ func buildS3StorageTLSConfig(params manifestutils.Params) storageTLSOptions {
 
 func buildTempoServerTLSConfig(params manifestutils.Params) tlsOptions {
 	tempo := params.Tempo
-	var curvePreferencesDSKit string
-	if params.CtrlConfig.Gates.Tempo.TLSCurvePreferences {
-		curvePreferencesDSKit = params.TLSProfile.CurvePreferencesDSKit()
-	}
 	return tlsOptions{
 		Paths: tlsFilePaths{
 			CA:          path.Join(manifestutils.TempoInternalTLSCADir, manifestutils.TLSCAFilename),
@@ -225,7 +221,7 @@ func buildTempoServerTLSConfig(params manifestutils.Params) tlsOptions {
 			MinTLSVersion:         params.TLSProfile.MinTLSVersion,
 			MinTLSVersionShort:    params.TLSProfile.MinVersionOTELFormat(),
 			Ciphers:               params.TLSProfile.CipherSuites(),
-			CurvePreferencesDSKit: curvePreferencesDSKit,
+			CurvePreferencesDSKit: params.TLSProfile.CurvePreferencesDSKit(),
 			CurvePreferencesOTEL:  strings.Join(params.TLSProfile.CurvePreferencesOTEL(), ","),
 		},
 	}

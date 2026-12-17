@@ -159,7 +159,9 @@ type OauthProxyFeatureGates struct {
 // TempoFeatureGates configures Tempo component features.
 type TempoFeatureGates struct {
 	// TLSCurvePreferences enables applying TLS profile curve preferences to Tempo components.
-	// This requires a patched Tempo image.
+	//
+	// Deprecated: TLS profile curve preferences are always applied to Tempo components.
+	// This setting is ignored and will be removed in a future release.
 	TLSCurvePreferences bool `json:"tlsCurvePreferences,omitempty"`
 }
 

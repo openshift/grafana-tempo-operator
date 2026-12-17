@@ -339,7 +339,9 @@ featureGates:
   tempo:
 
     # TLSCurvePreferences enables applying TLS profile curve preferences to Tempo components.
-    # This requires a patched Tempo image.
+    #
+    # Deprecated: TLS profile curve preferences are always applied to Tempo components.
+    # This setting is ignored and will be removed in a future release.
     tlsCurvePreferences: false
 
   # TLSProfile allows to chose a TLS security profile. Enforced
