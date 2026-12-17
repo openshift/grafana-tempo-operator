@@ -1,0 +1,5 @@
+change_type: enhancement
+component: tempostack, tempomonolithic
+note: Update Tempo to 2.10.11
+issues: [6080]
+subtext:
