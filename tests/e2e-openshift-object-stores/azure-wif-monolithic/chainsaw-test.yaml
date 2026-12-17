@@ -6,7 +6,7 @@ metadata:
     type: azure-wif
 spec:
   description: Test TempoStack support for Azure WIF using STS.
-  namespace: chainsaw-azurewif-mono
+  namespace: chainsaw-azure-wif-monolithic
   steps:
   - name: Create Azure WIF bucket
     try:

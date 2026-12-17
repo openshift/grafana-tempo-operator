@@ -1,8 +1,9 @@
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
-  name: monolithic-gcs
+  name: gcp-static-monolithic
 spec:
+  namespace: chainsaw-gcp-static-monolithic
   steps:
   - name: step-00
     try:

@@ -1,8 +1,7 @@
 apiVersion: tempo.grafana.com/v1alpha1
 kind: TempoStack
 metadata:
-  name: azurewiftm
-  namespace: chainsaw-azurewif-tempo
+  name: simplest
 spec:
   storage:
     secret:
