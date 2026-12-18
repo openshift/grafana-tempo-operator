@@ -1,12 +1,12 @@
 # Current Operator version
-OPERATOR_VERSION ?= 0.22.0
-TEMPO_VERSION ?= 2.10.8
+OPERATOR_VERSION ?= 0.25.0
+TEMPO_VERSION ?= 2.10.11
 JAEGER_QUERY_VERSION ?= 1.68.0
 TEMPO_QUERY_VERSION ?= $(TEMPO_VERSION)
-# https://quay.io/repository/observatorium/api
-TEMPO_GATEWAY_VERSION ?= main-2026-08-13-db2b289
-# https://quay.io/repository/observatorium/opa-openshift
-TEMPO_GATEWAY_OPA_VERSION ?= main-2026-07-01-dbb77e0
+# https://quay.io/repository/observatorium/api?tab=tags
+TEMPO_GATEWAY_VERSION ?= main-2026-10-13-d17ce87
+# https://quay.io/repository/observatorium/opa-openshift?tab=tags
+TEMPO_GATEWAY_OPA_VERSION ?= main-2026-09-22-cc6817a
 OAUTH_PROXY_VERSION=4.14
 
 MIN_KUBERNETES_VERSION ?= 1.25.0
@@ -20,7 +20,7 @@ TEMPO_GATEWAY_OPA_IMAGE ?= quay.io/observatorium/opa-openshift:$(TEMPO_GATEWAY_O
 MUSTGATHER_IMAGE ?= ${IMG_PREFIX}/must-gather:$(OPERATOR_VERSION)
 OAUTH_PROXY_IMAGE ?= quay.io/openshift/origin-oauth-proxy:$(OAUTH_PROXY_VERSION)
 
-VERSION_PKG ?= github.com/grafana/tempo-operator/internal/version
+VERSION_PKG ?= github.com/grafana-community/tempo-operator/internal/version
 VERSION_DATE ?= $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
 COMMIT_SHA = $(shell git rev-parse HEAD)
 LD_FLAGS ?= "-X ${VERSION_PKG}.buildDate=${VERSION_DATE} \
@@ -31,7 +31,7 @@ LD_FLAGS ?= "-X ${VERSION_PKG}.buildDate=${VERSION_DATE} \
 ARCH ?= $(shell go env GOARCH)
 
 # Image URL to use all building/pushing image targets
-IMG_PREFIX ?= ghcr.io/grafana/tempo-operator
+IMG_PREFIX ?= ghcr.io/grafana-community/tempo-operator
 IMG_REPO ?= tempo-operator
 IMG ?= ${IMG_PREFIX}/${IMG_REPO}:v${OPERATOR_VERSION}
 BUNDLE_IMG ?= ${IMG_PREFIX}/${IMG_REPO}-bundle:v${OPERATOR_VERSION}
@@ -545,7 +545,7 @@ docs/spec/%: bundle/community/manifests/% | gen-api-docs
 	$(GEN_API_DOCS) < $^ > $@
 
 docs/operator/config.yaml: gen-api-docs
-	$(GEN_API_DOCS) -pkg github.com/grafana/tempo-operator/api/config/v1alpha1 -type ProjectConfig -format multiline > $@
+	$(GEN_API_DOCS) -pkg github.com/grafana-community/tempo-operator/api/config/v1alpha1 -type ProjectConfig -format multiline > $@
 
 ##@ Release
 CHLOGGEN_VERSION=v0.11.0

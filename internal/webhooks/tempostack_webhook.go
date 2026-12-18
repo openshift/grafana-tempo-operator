@@ -23,13 +23,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	configv1alpha1 "github.com/grafana/tempo-operator/api/config/v1alpha1"
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/autodetect"
-	"github.com/grafana/tempo-operator/internal/handlers/storage"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/naming"
-	"github.com/grafana/tempo-operator/internal/status"
+	configv1alpha1 "github.com/grafana-community/tempo-operator/api/config/v1alpha1"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/autodetect"
+	"github.com/grafana-community/tempo-operator/internal/handlers/storage"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/naming"
+	"github.com/grafana-community/tempo-operator/internal/status"
 )
 
 var (
@@ -277,6 +277,62 @@ func (v *validator) ValidateDelete(_ context.Context, tempo *v1alpha1.TempoStack
 	return nil, nil
 }
 
+// validatePodOverrides verifies that the user requesting the change has permission to create pods
+// if custom container images, a custom ServiceAccount or environment variables are set.
+// Otherwise a user with permission to create TempoStack CRs, but without permission to create pods,
+// could let the operator create pods with arbitrary images, ServiceAccounts or Secrets exposed as environment variables.
+//
+// Images which are equal to the default images of the operator are not considered custom images.
+func (v *validator) validatePodOverrides(ctx context.Context, tempo v1alpha1.TempoStack) field.ErrorList {
+	var paths []*field.Path
+	images := tempo.Spec.Images
+	defaultImages := v.ctrlConfig.DefaultImages
+	imagesPath := field.NewPath("spec", "images")
+
+	if images.Tempo != "" && images.Tempo != defaultImages.Tempo {
+		paths = append(paths, imagesPath.Child("tempo"))
+	}
+	if images.TempoQuery != "" && images.TempoQuery != defaultImages.TempoQuery {
+		paths = append(paths, imagesPath.Child("tempoQuery"))
+	}
+	if images.JaegerQuery != "" && images.JaegerQuery != defaultImages.JaegerQuery {
+		paths = append(paths, imagesPath.Child("jaegerQuery"))
+	}
+	if images.TempoGateway != "" && images.TempoGateway != defaultImages.TempoGateway {
+		paths = append(paths, imagesPath.Child("tempoGateway"))
+	}
+	if images.TempoGatewayOpa != "" && images.TempoGatewayOpa != defaultImages.TempoGatewayOpa {
+		paths = append(paths, imagesPath.Child("tempoGatewayOpa"))
+	}
+	if images.OauthProxy != "" && images.OauthProxy != defaultImages.OauthProxy {
+		paths = append(paths, imagesPath.Child("oauthProxy"))
+	}
+	if tempo.Spec.ServiceAccount != "" && tempo.Spec.ServiceAccount != naming.DefaultServiceAccountName(tempo.Name) {
+		paths = append(paths, field.NewPath("spec", "serviceAccount"))
+	}
+	if len(tempo.Spec.Env) > 0 {
+		paths = append(paths, field.NewPath("spec", "env"))
+	}
+	if len(tempo.Spec.EnvFrom) > 0 {
+		paths = append(paths, field.NewPath("spec", "envFrom"))
+	}
+
+	if len(paths) == 0 {
+		return nil
+	}
+
+	err := validatePodCreatePermission(ctx, v.client, tempo.Namespace)
+	if err == nil {
+		return nil
+	}
+
+	var allErrs field.ErrorList
+	for _, path := range paths {
+		allErrs = append(allErrs, field.Forbidden(path, fmt.Sprintf("setting this field requires permission to create pods: %v", err)))
+	}
+	return allErrs
+}
+
 func (v *validator) validateServiceAccount(ctx context.Context, tempo v1alpha1.TempoStack) field.ErrorList {
 	var allErrs field.ErrorList
 
@@ -298,6 +354,19 @@ func (v *validator) validateServiceAccount(ctx context.Context, tempo v1alpha1.T
 
 func (v *validator) validateStorage(ctx context.Context, tempo v1alpha1.TempoStack) (admission.Warnings, field.ErrorList) {
 	var warnings admission.Warnings
+
+	// Check the spec field before resolving storage params, which returns early if the storage secret does not exist yet.
+	// Otherwise users could skip this check by creating the CR before the secret, and the operator would still create the CredentialsRequest later.
+	// This relies on the token-cco credential mode never being inferred from the storage secret, which can be modified later without running this webhook.
+	if tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+		err := validateCredentialsRequestPermission(ctx, v.client, tempo.Namespace)
+		if err != nil {
+			return nil, field.ErrorList{field.Forbidden(
+				field.NewPath("spec").Child("storage").Child("secret").Child("credentialMode"),
+				fmt.Sprintf("Cannot use the %s credential mode: %v", v1alpha1.CredentialModeTokenCCO, err),
+			)}
+		}
+	}
 
 	params, errs := storage.GetStorageParamsForTempoStack(ctx, v.client, tempo)
 	if len(errs) == 1 && (strings.HasPrefix(errs[0].Detail, storage.ErrFetchingSecret) || strings.HasPrefix(errs[0].Detail, storage.ErrFetchingConfigMap)) {
@@ -442,9 +511,8 @@ func (v *validator) validateGateway(ctx context.Context, tempo v1alpha1.TempoSta
 		if tempo.Spec.Tenants != nil && tempo.Spec.Tenants.Mode == v1alpha1.ModeOpenShift {
 			err := validateGatewayOpenShiftModeRBAC(ctx, v.client)
 			if err != nil {
-				return nil, field.ErrorList{field.Invalid(
+				return nil, field.ErrorList{field.Forbidden(
 					field.NewPath("spec").Child("tenants").Child("mode"),
-					tempo.Spec.Tenants.Mode,
 					fmt.Sprintf("Cannot enable OpenShift tenancy mode: %v", err),
 				)}
 			}
@@ -460,7 +528,7 @@ func (v *validator) validateGateway(ctx context.Context, tempo v1alpha1.TempoSta
 	return nil, nil
 }
 
-func (v *validator) validateObservability(tempo v1alpha1.TempoStack) field.ErrorList {
+func (v *validator) validateObservability(ctx context.Context, tempo v1alpha1.TempoStack) field.ErrorList {
 	observabilityBase := field.NewPath("spec").Child("observability")
 
 	metricsBase := observabilityBase.Child("metrics")
@@ -523,6 +591,16 @@ func (v *validator) validateObservability(tempo v1alpha1.TempoStack) field.Error
 			tempo.Spec.Observability.Grafana.CreateDatasource,
 			"creating a data source for Tempo is not support if the gateway is enabled",
 		)}
+	}
+
+	if tempo.Spec.Observability.Grafana.CreateDatasource {
+		err := validateGrafanaDatasourcePermission(ctx, v.client, tempo.Namespace)
+		if err != nil {
+			return field.ErrorList{field.Forbidden(
+				grafanaBase.Child("createDatasource"),
+				fmt.Sprintf("Cannot create a data source for Tempo: %v", err),
+			)}
+		}
 	}
 
 	return nil
@@ -632,6 +710,7 @@ func (v *validator) validate(ctx context.Context, tempo *v1alpha1.TempoStack) (a
 	}
 
 	allErrors = append(allErrors, validateName(tempo.Name)...)
+	allErrors = append(allErrors, v.validatePodOverrides(ctx, *tempo)...)
 	allErrors = append(allErrors, v.validateServiceAccount(ctx, *tempo)...)
 	addValidationResults(v.validateStorage(ctx, *tempo))
 
@@ -657,7 +736,7 @@ func (v *validator) validate(ctx context.Context, tempo *v1alpha1.TempoStack) (a
 	allWarnings = append(allWarnings, v.validateJaegerQueryDeprecation(*tempo)...)
 	addValidationResults(v.validateGateway(ctx, *tempo))
 	allErrors = append(allErrors, v.validateTenantConfigs(*tempo)...)
-	allErrors = append(allErrors, v.validateObservability(*tempo)...)
+	allErrors = append(allErrors, v.validateObservability(ctx, *tempo)...)
 	allErrors = append(allErrors, v.validateDeprecatedFields(*tempo)...)
 	allErrors = append(allErrors, v.validateReceiverTLS(*tempo)...)
 	allErrors = append(allErrors, v.validateMetricsGenerator(*tempo)...)

@@ -1,26 +1,38 @@
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
-  name: aws-sts-monolithic-cco
+  name: aws-sts-cco-monolithic
   labels:
     type: aws-sts-cco
 spec:
   # We need to run this test serially cause the opertaor is restarted after patching the operator subscription with ROLEARN
   concurrent: false
   description: Test Tempo Monolithic support for AWS S3 using STS. This test is meant to be run from OpenShift CI as it uses the CI provided secrets.
-  namespace: chainsaw-awscco-mono
+  namespace: chainsaw-aws-sts-cco-monolithic
   steps:
   - name: Create AWS S3 bucket, IAM policy and role required for STS
     try:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-create.sh tmonocco chainsaw-awscco-mono
+        content: ../_common/aws-sts-bucket.sh create tempo-simplest
     - assert:
         file: 00-aws-sts-s3-create-assert.yaml
     cleanup:
     - script:
         timeout: 2m
-        content: ./aws-sts-s3-delete.sh tmonocco chainsaw-awscco-mono
+        content: ../_common/aws-sts-bucket.sh delete
+  - name: Configure the operator with the IAM role ARN
+    try:
+    - script:
+        timeout: 5m
+        content: |
+          set -eu
+          ROLE_ARN=$(oc get secret aws-sts -n "$NAMESPACE" -o jsonpath='{.data.role_arn}' | base64 -d)
+          ../_common/operator-rolearn.sh setup "$ROLE_ARN"
+    cleanup:
+    - script:
+        timeout: 5m
+        content: ../_common/operator-rolearn.sh cleanup
   - name: Install Tempo Monolithic
     try:
     - apply:

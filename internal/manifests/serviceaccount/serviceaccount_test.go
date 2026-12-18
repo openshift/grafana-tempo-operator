@@ -8,8 +8,8 @@ import (
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
 )
 
 func TestBuildDefaultServiceAccount(t *testing.T) {
@@ -57,6 +57,32 @@ func TestBuildDefaultServiceAccount_aws_sts(t *testing.T) {
 			Annotations: map[string]string{
 				"eks.amazonaws.com/audience": "sts.amazonaws.com",
 				"eks.amazonaws.com/role-arn": "arn:aws:iam::123456777012:role/aws-service-role",
+			},
+		},
+	}, serviceAccount)
+}
+
+func TestBuildDefaultServiceAccount_aws_sts_iso_partition(t *testing.T) {
+	serviceAccount := BuildDefaultServiceAccount(manifestutils.Params{
+		Tempo: v1alpha1.TempoStack{ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "ns1"}},
+		StorageParams: manifestutils.StorageParams{
+			CredentialMode: v1alpha1.CredentialModeToken,
+			S3: &manifestutils.S3{
+				RoleARN:  "arn:aws-iso:iam::123456777012:role/aws-service-role",
+				Audience: "openshift",
+			},
+		}})
+
+	labels := manifestutils.ComponentLabels("serviceaccount", "test")
+	require.NotNil(t, serviceAccount)
+	assert.Equal(t, &v1.ServiceAccount{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tempo-test",
+			Namespace: "ns1",
+			Labels:    labels,
+			Annotations: map[string]string{
+				"eks.amazonaws.com/audience": "openshift",
+				"eks.amazonaws.com/role-arn": "arn:aws-iso:iam::123456777012:role/aws-service-role",
 			},
 		},
 	}, serviceAccount)

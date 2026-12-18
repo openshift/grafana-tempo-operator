@@ -52,7 +52,7 @@ spec:
               value: tempo
             - name: MINIO_SECRET_KEY
               value: supersecret
-          image: ghcr.io/grafana/tempo-operator/test-utils:main
+          image: ghcr.io/grafana-community/tempo-operator/test-utils:main
           name: minio
           ports:
             - containerPort: 9000
@@ -212,7 +212,7 @@ spec:
     spec:
       containers:
       - name: k6-tracing
-        image: ghcr.io/grafana/xk6-client-tracing:v0.0.5
+        image: ghcr.io/grafana/xk6-client-tracing:v0.0.11
         env:
         - name: ENDPOINT
           value: tempo-simplest-distributor:4317

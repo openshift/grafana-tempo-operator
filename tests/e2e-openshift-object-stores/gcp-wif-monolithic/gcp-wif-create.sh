@@ -31,8 +31,8 @@ else
 fi
 
 # Set the GCP and TempoStack vars
-TEMPO_NAME="gcpwifmn"
-TEMPO_NAMESPACE="chainsaw-gcpwif-mono"
+TEMPO_NAME="simplest"
+TEMPO_NAMESPACE="$NAMESPACE"
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 OIDC_ISSUER=$(oc get authentication.config cluster -o jsonpath='{.spec.serviceAccountIssuer}')
 POOL_ID=$(echo "$OIDC_ISSUER" | awk -F'/' '{print $NF}' | sed 's/-oidc$//')

@@ -6,7 +6,7 @@ metadata:
     type: gcp-wif
 spec:
   description: Test TempoStack support for GCP WIF using STS.
-  namespace: chainsaw-gcpwif-mono
+  namespace: chainsaw-gcp-wif-monolithic
   steps:
   - name: Create AWS S3 bucket, IAM policy and role required for STS
     try:

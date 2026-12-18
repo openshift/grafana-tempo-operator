@@ -11,9 +11,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/naming"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/naming"
 )
 
 func TestNetworkPolicy(t *testing.T) {
@@ -587,6 +587,32 @@ func TestExtractStoragePorts(t *testing.T) {
 				CredentialMode: v1alpha1.CredentialModeStatic,
 			},
 			expectedPort:   80,
+			expectedLength: 1,
+		},
+		{
+			name: "S3 token-cco mode over HTTP (ISO partition)",
+			storageParams: manifestutils.StorageParams{
+				S3: &manifestutils.S3{
+					Region:   "us-iso-east-1",
+					Endpoint: "s3.us-iso-east-1.c2s.ic.gov",
+					Insecure: true,
+				},
+				CredentialMode: v1alpha1.CredentialModeTokenCCO,
+			},
+			expectedPort:   80,
+			expectedLength: 1,
+		},
+		{
+			name: "S3 token mode with a custom endpoint port",
+			storageParams: manifestutils.StorageParams{
+				S3: &manifestutils.S3{
+					Region:   "us-iso-east-1",
+					Endpoint: "s3.us-iso-east-1.c2s.ic.gov:9000",
+					Insecure: true,
+				},
+				CredentialMode: v1alpha1.CredentialModeToken,
+			},
+			expectedPort:   9000,
 			expectedLength: 1,
 		},
 		{

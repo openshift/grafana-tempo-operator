@@ -15,14 +15,14 @@ if [ "$(az group exists --name $AZURE_RESOURCE_GROUP_NAME)" == "true" ]; then
   sleep 30
 fi
 
-TEMPO_NAMESPACE="chainsaw-azurewif-tempo"
-TEMPO_NAME="azurewiftm"
+TEMPO_NAMESPACE="$NAMESPACE"
+TEMPO_NAME="simplest"
 OCP_CLUSTER_NAME=$(oc get infrastructure cluster -o json | jq -r .status.infrastructureName)
 OCP_RESOURCE_GROUP_NAME=$(oc get infrastructure cluster -o json | jq -r .status.platformStatus.azure.resourceGroupName)
 OCP_OIDC_RESOURCE_GROUP_NAME="$OCP_RESOURCE_GROUP_NAME-oidc"
 SUBSCRIPTION_ID="$(az account show | jq -r '.id')"
 TENANT_ID="$(az account show | jq -r '.tenantId')"
-IDENTITY_NAME="$OCP_CLUSTER_NAME-$TEMPO_NAME-azure-cloud-credentials"
+IDENTITY_NAME="$OCP_CLUSTER_NAME-$TEMPO_NAMESPACE-azure-cloud-credentials"
 TEMPO_SA_SUBJECT="system:serviceaccount:${TEMPO_NAMESPACE}:tempo-${TEMPO_NAME}"
 TEMPO_SA_QUERY_FRONTEND_SUBJECT="system:serviceaccount:${TEMPO_NAMESPACE}:tempo-${TEMPO_NAME}-query-frontend"
 CLUSTER_ISSUER=$(oc get authentication cluster -o json | jq -r .spec.serviceAccountIssuer)
@@ -30,23 +30,23 @@ OIDC_REGION=$(az group show --name "$OCP_OIDC_RESOURCE_GROUP_NAME" --query locat
 AUDIENCE="api://AzureADTokenExchange"
 
 # Delete the first federated credential
-echo "Deleting federated credential 'chainsaw-azurewif-tempo'..."
+echo "Deleting federated credential '$TEMPO_NAMESPACE'..."
 az identity federated-credential delete \
-  --name chainsaw-azurewif-tempo \
+  --name "$TEMPO_NAMESPACE" \
   --identity-name "$IDENTITY_NAME" \
   --resource-group "$OCP_OIDC_RESOURCE_GROUP_NAME" \
   --yes  || {
-    echo "Warning: Failed to delete federated credential 'chainsaw-azurewif-tempo'. It might not exist."
+    echo "Warning: Failed to delete federated credential '$TEMPO_NAMESPACE'. It might not exist."
 }
 
 # Delete the second federated credential
-echo "Deleting federated credential 'chainsaw-azurewif-tempo-query-frontend'..."
+echo "Deleting federated credential '$TEMPO_NAMESPACE-query-frontend'..."
 az identity federated-credential delete \
-  --name chainsaw-azurewif-tempo-query-frontend \
+  --name "$TEMPO_NAMESPACE-query-frontend" \
   --identity-name "$IDENTITY_NAME" \
   --resource-group "$OCP_OIDC_RESOURCE_GROUP_NAME" \
   --yes || {
-    echo "Warning: Failed to delete federated credential 'chainsaw-azurewif-tempo-query-frontend'. It might not exist."
+    echo "Warning: Failed to delete federated credential '$TEMPO_NAMESPACE-query-frontend'. It might not exist."
 }
 
 # Delete role assignment

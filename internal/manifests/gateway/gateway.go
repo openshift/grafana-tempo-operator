@@ -18,9 +18,9 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/naming"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/naming"
 )
 
 const (
@@ -236,11 +236,14 @@ func deployment(params manifestutils.Params, rbacCfgHash string, tenantsCfgHash 
 			fmt.Sprintf("--traces.tls.ca-file=%s", path.Join(manifestutils.TempoInternalTLSCADir, manifestutils.TLSCAFilename)),
 			"--traces.tls.watch-certs=true",
 		}
+		if params.TLSProfile.MinTLSVersion != "" {
+			tlsArgs = append(tlsArgs, fmt.Sprintf("--tls.min-version=%s", params.TLSProfile.MinTLSVersion))
+		}
 		if params.TLSProfile.Ciphers != nil {
 			tlsArgs = append(tlsArgs, fmt.Sprintf("--tls.cipher-suites=%s", params.TLSProfile.CipherSuites()))
 		}
-		if params.TLSProfile.MinTLSVersion != "" {
-			tlsArgs = append(tlsArgs, fmt.Sprintf("--tls.min-version=%s", params.TLSProfile.MinTLSVersion))
+		if params.TLSProfile.Groups != nil {
+			tlsArgs = append(tlsArgs, fmt.Sprintf("--tls.curve-preferences=%s", params.TLSProfile.CurvePreferencesGateway()))
 		}
 	}
 
@@ -269,7 +272,7 @@ func deployment(params manifestutils.Params, rbacCfgHash string, tenantsCfgHash 
 					ServiceAccountName: tempo.Spec.ServiceAccount,
 					NodeSelector:       cfg.NodeSelector,
 					Tolerations:        cfg.Tolerations,
-					Affinity:           manifestutils.DefaultAffinity(labels),
+					Affinity:           manifestutils.ConfigureAffinity(labels, cfg.PodAntiAffinity),
 					Containers: []corev1.Container{
 						{
 							Name:  containerNameTempoGateway,

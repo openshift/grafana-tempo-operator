@@ -25,17 +25,17 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	configv1alpha1 "github.com/grafana/tempo-operator/api/config/v1alpha1"
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/certrotation"
-	"github.com/grafana/tempo-operator/internal/handlers/storage"
-	"github.com/grafana/tempo-operator/internal/manifests/cloudcredentials"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/monolithic"
-	"github.com/grafana/tempo-operator/internal/status"
-	"github.com/grafana/tempo-operator/internal/tlsprofile"
-	"github.com/grafana/tempo-operator/internal/upgrade"
-	"github.com/grafana/tempo-operator/internal/version"
+	configv1alpha1 "github.com/grafana-community/tempo-operator/api/config/v1alpha1"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/certrotation"
+	"github.com/grafana-community/tempo-operator/internal/handlers/storage"
+	"github.com/grafana-community/tempo-operator/internal/manifests/cloudcredentials"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/monolithic"
+	"github.com/grafana-community/tempo-operator/internal/status"
+	"github.com/grafana-community/tempo-operator/internal/tlsprofile"
+	"github.com/grafana-community/tempo-operator/internal/upgrade"
+	"github.com/grafana-community/tempo-operator/internal/version"
 )
 
 // TempoMonolithicReconciler reconciles a TempoMonolithic object.
@@ -146,32 +146,6 @@ func (r *TempoMonolithicReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	// The ephemeral defaults should not be written back to the cluster.
 	tempo.Default(r.CtrlConfig)
 
-	// Discover CCO Environment configured (if any)
-	tokenCCOAuthEnv := cloudcredentials.DiscoverTokenCCOAuthConfig()
-
-	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit
-	// if is not set at this point, we need to clean up resources.
-	if tokenCCOAuthEnv != nil && r.getCredentialMode(tempo) == v1alpha1.CredentialModeTokenCCO {
-		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, tokenCCOAuthEnv)
-		if err != nil {
-			return ctrl.Result{}, status.HandleTempoMonolithicStatus(ctx, r.Client, tempo, err)
-		}
-
-		ownedCCOObjects, err := r.getCCOOwnedObjects(ctx, tempo)
-		if err != nil {
-			return ctrl.Result{}, status.HandleTempoMonolithicStatus(ctx, r.Client, tempo, err)
-		}
-
-		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
-
-		if err != nil {
-			return ctrl.Result{}, status.HandleTempoMonolithicStatus(ctx, r.Client, tempo, err)
-		}
-	} else if tokenCCOAuthEnv == nil && r.getCredentialMode(tempo) == v1alpha1.CredentialModeTokenCCO {
-		return ctrl.Result{}, status.HandleTempoMonolithicStatus(ctx, r.Client, tempo,
-			errors.New("cannot configure tempo in CCO mode without CCO environment"))
-	}
-
 	err := r.createOrUpdate(ctx, tempo, certHashAnnotations)
 	if err != nil {
 		return ctrl.Result{}, status.HandleTempoMonolithicStatus(ctx, r.Client, tempo, err)
@@ -199,12 +173,44 @@ func (r *TempoMonolithicReconciler) createOrUpdate(ctx context.Context, tempo v1
 		CertHashAnnotations: certHashAnnotations,
 	}
 
+	// Discover CCO Environment configured (if any)
+	tokenCCOAuthEnv := cloudcredentials.DiscoverTokenCCOAuthConfig()
+
+	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit.
+	if tokenCCOAuthEnv == nil && r.getCredentialMode(tempo) == v1alpha1.CredentialModeTokenCCO {
+		return errors.New("cannot configure tempo in CCO mode without CCO environment")
+	}
+
 	var errs field.ErrorList
 	opts.StorageParams, errs = storage.GetStorageParamsForTempoMonolithic(ctx, r.Client, tempo)
 	if len(errs) > 0 {
 		return &status.ConfigurationError{
 			Reason:  v1alpha1.ReasonInvalidStorageConfig,
 			Message: listFieldErrors(errs),
+		}
+	}
+
+	// The CredentialsRequest is built after the storage configuration has been validated, because
+	// the requested cloud permissions are scoped to the bucket read from the storage secret.
+	if tokenCCOAuthEnv != nil && r.getCredentialMode(tempo) == v1alpha1.CredentialModeTokenCCO {
+		var bucket string
+		if opts.StorageParams.S3 != nil {
+			bucket = opts.StorageParams.S3.Bucket
+		}
+
+		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, bucket, tokenCCOAuthEnv)
+		if err != nil {
+			return err
+		}
+
+		ownedCCOObjects, err := r.getCCOOwnedObjects(ctx, tempo)
+		if err != nil {
+			return err
+		}
+
+		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -337,7 +343,7 @@ func (r *TempoMonolithicReconciler) getOwnedObjects(ctx context.Context, tempo v
 			return nil, fmt.Errorf("error listing service monitors: %w", err)
 		}
 		for i := range servicemonitorList.Items {
-			ownedObjects[servicemonitorList.Items[i].GetUID()] = servicemonitorList.Items[i]
+			ownedObjects[servicemonitorList.Items[i].GetUID()] = &servicemonitorList.Items[i]
 		}
 
 		prometheusRulesList := &monitoringv1.PrometheusRuleList{}
@@ -346,7 +352,7 @@ func (r *TempoMonolithicReconciler) getOwnedObjects(ctx context.Context, tempo v
 			return nil, fmt.Errorf("error listing prometheus rules: %w", err)
 		}
 		for i := range prometheusRulesList.Items {
-			ownedObjects[prometheusRulesList.Items[i].GetUID()] = prometheusRulesList.Items[i]
+			ownedObjects[prometheusRulesList.Items[i].GetUID()] = &prometheusRulesList.Items[i]
 		}
 	}
 

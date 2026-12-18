@@ -3,9 +3,9 @@ package manifestutils
 import (
 	networkingv1 "k8s.io/api/networking/v1"
 
-	configv1alpha1 "github.com/grafana/tempo-operator/api/config/v1alpha1"
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/tlsprofile"
+	configv1alpha1 "github.com/grafana-community/tempo-operator/api/config/v1alpha1"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/tlsprofile"
 )
 
 // KubeAPIServerInfo contains the discovered Kubernetes API server endpoint information.
@@ -68,6 +68,11 @@ type S3 struct {
 	RoleARN  string
 	Region   string
 	Insecure bool
+	// Partition is the AWS partition the region belongs to.
+	// The zero value is treated as the commercial partition.
+	Partition AWSPartition
+	// Audience of the projected service account token. Empty means AWSDefaultAudience.
+	Audience string
 }
 
 // StorageTLS holds StorageTLS configuration.

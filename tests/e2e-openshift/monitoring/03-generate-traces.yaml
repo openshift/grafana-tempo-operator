@@ -7,11 +7,11 @@ spec:
     spec:
       containers:
       - name: telemetrygen
-        image: ghcr.io/grafana/tempo-operator/test-utils:sha-0fc5ef0
+        image: ghcr.io/grafana-community/tempo-operator/test-utils:sha-e21a71a
         command:
         - telemetrygen
         - traces
-        - --otlp-endpoint=tempo-tempostack-distributor.chainsaw-monitoring.svc:4317
+        - --otlp-endpoint=tempo-tempostack-distributor:4317
         - --otlp-insecure
         - --duration=3m
         - --workers=1
