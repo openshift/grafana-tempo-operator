@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: generate-traces
+spec:
+  template:
+    spec:
+      containers:
+      - name: telemetrygen
+        image: ghcr.io/grafana-community/tempo-operator/test-utils:sha-e21a71a
+        command:
+        - telemetrygen
+        - traces
+        - --otlp-endpoint=tempo-simplest:4317
+        - --otlp-insecure
+        - --traces=10
+      restartPolicy: Never
+  backoffLimit: 4

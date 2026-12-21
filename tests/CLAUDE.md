@@ -47,6 +47,7 @@ docker run --rm -v /path/to/kubeconfig:/kubeconfig tempo-operator-tests
 
 - **e2e/**: Core end-to-end tests (compatibility, custom-ca, gateway, monolithic variants, receivers)
 - **e2e-openshift/**: OpenShift-specific tests (multitenancy, monitoring, RBAC, TLS, routes)
+- **e2e-openshift-olm/**: OpenShift tests which require the operator to be installed via OLM (operator configuration via the subscription)
 - **e2e-openshift-object-stores/**: Cloud provider object store integration (AWS STS, Azure WIF, GCP WIF)
 - **e2e-openshift-ossm/**: OpenShift Service Mesh integration tests
 - **e2e-openshift-serverless/**: Knative/Serverless integration tests

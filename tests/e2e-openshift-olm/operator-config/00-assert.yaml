@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempo-operator-controller
+  namespace: ($OPERATOR_NAMESPACE)
+spec:
+  template:
+    spec:
+      (containers[?name == 'manager']):
+      - (env[?name == 'LEADER_ELECTION_RESOURCE_NAME']):
+        - value: tempo-operator-leader-operator-config
+status:
+  readyReplicas: 1
+---
+# The operator uses the configured leader election lease
+apiVersion: coordination.k8s.io/v1
+kind: Lease
+metadata:
+  name: tempo-operator-leader-operator-config
+  namespace: ($OPERATOR_NAMESPACE)

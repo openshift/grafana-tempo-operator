@@ -73,17 +73,17 @@ metadata:
       ]
     capabilities: Deep Insights
     categories: Logging & Tracing,Monitoring,Observability
-    containerImage: ghcr.io/grafana/tempo-operator/tempo-operator:v0.22.0
-    createdAt: "2026-08-18T14:14:34Z"
+    containerImage: ghcr.io/grafana-community/tempo-operator/tempo-operator:v0.25.0
+    createdAt: "2026-12-17T15:25:29Z"
     description: Create and manage deployments of Tempo, a high-scale distributed
       tracing backend.
     operatorframework.io/cluster-monitoring: "true"
     operatorframework.io/suggested-namespace: tempo-operator-system
     operators.operatorframework.io/builder: operator-sdk-v1.36.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
-    repository: https://github.com/grafana/tempo-operator
+    repository: https://github.com/grafana-community/tempo-operator
     support: Grafana Tempo Operator SIG
-  name: tempo-operator.v0.22.0
+  name: tempo-operator.v0.25.0
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -1076,6 +1076,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.compactor.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.compactor.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1097,6 +1105,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.distributor.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.distributor.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1180,6 +1196,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.gateway.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.gateway.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1209,6 +1233,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.ingester.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.ingester.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1236,6 +1268,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.metricsGenerator.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.metricsGenerator.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1267,6 +1307,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.querier.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.querier.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1392,6 +1440,14 @@ spec:
       - description: NodeSelector defines the simple form of the node-selection constraint.
         displayName: Node Selector
         path: template.queryFrontend.nodeSelector
+      - description: |-
+          PodAntiAffinity defines the pod anti affinity scheduling rules to schedule pods
+          of a component. It replaces the default anti affinity of the component, which
+          prefers to schedule its pods onto different nodes and failure domains.
+        displayName: PodAntiAffinity
+        path: template.queryFrontend.podAntiAffinity
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:podAntiAffinity
       - description: PodSecurityContext defines security context will be applied to
           all pods of this component.
         displayName: PodSecurityContext
@@ -1807,15 +1863,15 @@ spec:
                 - --metrics-tls-cert-dir=/var/run/tls/server/
                 env:
                 - name: RELATED_IMAGE_TEMPO
-                  value: docker.io/grafana/tempo:2.10.8
+                  value: docker.io/grafana/tempo:2.10.11
                 - name: RELATED_IMAGE_JAEGER_QUERY
                   value: docker.io/jaegertracing/jaeger-query:1.68.0
                 - name: RELATED_IMAGE_TEMPO_QUERY
-                  value: docker.io/grafana/tempo-query:2.10.8
+                  value: docker.io/grafana/tempo-query:2.10.11
                 - name: RELATED_IMAGE_TEMPO_GATEWAY
-                  value: quay.io/observatorium/api:main-2026-08-13-db2b289
+                  value: quay.io/observatorium/api:main-2026-10-13-d17ce87
                 - name: RELATED_IMAGE_TEMPO_GATEWAY_OPA
-                  value: quay.io/observatorium/opa-openshift:main-2026-07-01-dbb77e0
+                  value: quay.io/observatorium/opa-openshift:main-2026-09-22-cc6817a
                 - name: RELATED_IMAGE_OAUTH_PROXY
                   value: quay.io/openshift/origin-oauth-proxy:4.14
                 - name: DISTRIBUTION
@@ -1824,7 +1880,7 @@ spec:
                   value: openshift.route,openshift.servingCertsService,openshift.oauthProxy,openshift.noAuthWarning,openshift.clusterTLSPolicy,prometheusOperator,observability.metrics.createServiceMonitors,observability.metrics.createPrometheusRules
                 - name: DEFAULT_POD_SECURITY_CONTEXT
                   value: '{}'
-                image: ghcr.io/grafana/tempo-operator/tempo-operator:v0.22.0
+                image: ghcr.io/grafana-community/tempo-operator/tempo-operator:v0.25.0
                 livenessProbe:
                   httpGet:
                     path: /healthz
@@ -1925,7 +1981,7 @@ spec:
   - database
   links:
   - name: Tempo Operator
-    url: https://github.com/grafana/tempo-operator
+    url: https://github.com/grafana-community/tempo-operator
   maintainers:
   - email: ruben.vp8510@gmail.com
     name: Ruben Vargas
@@ -1942,19 +1998,19 @@ spec:
   provider:
     name: Grafana Tempo Operator SIG
   relatedImages:
-  - image: docker.io/grafana/tempo:2.10.8
+  - image: docker.io/grafana/tempo:2.10.11
     name: tempo
   - image: docker.io/jaegertracing/jaeger-query:1.68.0
     name: jaeger-query
-  - image: docker.io/grafana/tempo-query:2.10.8
+  - image: docker.io/grafana/tempo-query:2.10.11
     name: tempo-query
-  - image: quay.io/observatorium/api:main-2026-08-13-db2b289
+  - image: quay.io/observatorium/api:main-2026-10-13-d17ce87
     name: tempo-gateway
-  - image: quay.io/observatorium/opa-openshift:main-2026-07-01-dbb77e0
+  - image: quay.io/observatorium/opa-openshift:main-2026-09-22-cc6817a
     name: tempo-gateway-opa
   - image: quay.io/openshift/origin-oauth-proxy:4.14
     name: oauth-proxy
-  version: 0.22.0
+  version: 0.25.0
   webhookdefinitions:
   - admissionReviewVersions:
     - v1

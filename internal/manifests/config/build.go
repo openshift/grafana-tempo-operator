@@ -12,11 +12,11 @@ import (
 
 	"k8s.io/utils/ptr"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/memberlist"
-	"github.com/grafana/tempo-operator/internal/manifests/naming"
-	"github.com/grafana/tempo-operator/internal/tlsprofile"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/memberlist"
+	"github.com/grafana-community/tempo-operator/internal/manifests/naming"
+	"github.com/grafana-community/tempo-operator/internal/tlsprofile"
 )
 
 var (
@@ -173,8 +173,9 @@ func buildReceiverTLSConfig(tempo v1alpha1.TempoStack, tlsProfile tlsprofile.TLS
 			Key:         path.Join(manifestutils.ReceiverTLSCertDir, manifestutils.TLSKeyFilename),
 			Certificate: path.Join(manifestutils.ReceiverTLSCertDir, manifestutils.TLSCertFilename),
 		},
-		MinTLSVersion: minVersion,
-		Ciphers:       strings.Join(ciphers, ","),
+		MinTLSVersion:    minVersion,
+		Ciphers:          strings.Join(ciphers, ","),
+		CurvePreferences: strings.Join(tlsProfile.CurvePreferencesOTEL(), ","),
 	}
 }
 
@@ -217,9 +218,11 @@ func buildTempoServerTLSConfig(params manifestutils.Params) tlsOptions {
 			MetricsGenerator: naming.ServiceFqdn(tempo.Namespace, tempo.Name, manifestutils.MetricsGeneratorComponentName),
 		},
 		Profile: tlsProfileOptions{
-			MinTLSVersion:      params.TLSProfile.MinTLSVersion,
-			Ciphers:            params.TLSProfile.CipherSuites(),
-			MinTLSVersionShort: params.TLSProfile.MinVersionOTELFormat(),
+			MinTLSVersion:         params.TLSProfile.MinTLSVersion,
+			MinTLSVersionShort:    params.TLSProfile.MinVersionOTELFormat(),
+			Ciphers:               params.TLSProfile.CipherSuites(),
+			CurvePreferencesDSKit: params.TLSProfile.CurvePreferencesDSKit(),
+			CurvePreferencesOTEL:  strings.Join(params.TLSProfile.CurvePreferencesOTEL(), ","),
 		},
 	}
 }

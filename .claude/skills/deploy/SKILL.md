@@ -12,13 +12,13 @@ Build and deploy the operator to the connected cluster (kind, Kubernetes, or Ope
 1. Run the deploy script from the repository root:
 
 ```bash
-.claude/skills/deploy/deploy.sh
+hack/deploy-tempo-operator.sh
 ```
 
 2. Check if the OpenTelemetry operator is already installed (`kubectl get crd opentelemetrycollectors.opentelemetry.io`). If not installed, ask the user if they want to deploy it (default: no). If yes, run:
 
 ```bash
-.claude/skills/deploy/deploy-otel.sh
+hack/deploy-otel-operator.sh
 ```
 
 3. Report the result to the user.

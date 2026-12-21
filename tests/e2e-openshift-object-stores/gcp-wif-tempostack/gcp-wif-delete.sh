@@ -3,8 +3,8 @@ set -uo pipefail
 
 PROJECT_ID=$(gcloud config get-value project)
 SERVICE_ACCOUNT_NAME="ikanse-gcp-wif-tempo-sa"
-TEMPO_NAME="gcpwiftm"
-TEMPO_NAMESPACE="chainsaw-gcpwif-tempo"
+TEMPO_NAME="simplest"
+TEMPO_NAMESPACE="$NAMESPACE"
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 OIDC_ISSUER=$(oc get authentication.config cluster -o jsonpath='{.spec.serviceAccountIssuer}')
 POOL_ID=$(echo "$OIDC_ISSUER" | awk -F'/' '{print $NF}' | sed 's/-oidc$//')

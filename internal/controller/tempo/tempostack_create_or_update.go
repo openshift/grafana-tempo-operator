@@ -18,14 +18,14 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/handlers/storage"
-	"github.com/grafana/tempo-operator/internal/manifests"
-	"github.com/grafana/tempo-operator/internal/manifests/cloudcredentials"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/networkpolicies"
-	"github.com/grafana/tempo-operator/internal/status"
-	"github.com/grafana/tempo-operator/internal/tlsprofile"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/handlers/storage"
+	"github.com/grafana-community/tempo-operator/internal/manifests"
+	"github.com/grafana-community/tempo-operator/internal/manifests/cloudcredentials"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/networkpolicies"
+	"github.com/grafana-community/tempo-operator/internal/status"
+	"github.com/grafana-community/tempo-operator/internal/tlsprofile"
 )
 
 func (r *TempoStackReconciler) createOrUpdate(ctx context.Context, tempo v1alpha1.TempoStack, certHashAnnotations map[string]string) error {
@@ -37,26 +37,8 @@ func (r *TempoStackReconciler) createOrUpdate(ctx context.Context, tempo v1alpha
 
 	tokenCCOAuthEnv := cloudcredentials.DiscoverTokenCCOAuthConfig()
 
-	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit
-	// if is not set at this point, we need to clean up resources.
-	if tokenCCOAuthEnv != nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
-
-		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, tokenCCOAuthEnv)
-		if err != nil {
-			return err
-		}
-
-		ownedCCOObjects, err := r.findCCOOwnedByTempoOperator(ctx, tempo)
-		if err != nil {
-			return err
-		}
-
-		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
-
-		if err != nil {
-			return err
-		}
-	} else if tokenCCOAuthEnv == nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+	// We can use this before inferred, as COO mode cannot be inferred and need to be set explicit.
+	if tokenCCOAuthEnv == nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
 		return &status.ConfigurationError{
 			Reason: v1alpha1.ReasonInvalidStorageConfig,
 			Message: listFieldErrors(
@@ -78,6 +60,31 @@ func (r *TempoStackReconciler) createOrUpdate(ctx context.Context, tempo v1alpha
 		return &status.ConfigurationError{
 			Reason:  v1alpha1.ReasonInvalidStorageConfig,
 			Message: listFieldErrors(errs),
+		}
+	}
+
+	// The CredentialsRequest is built after the storage configuration has been validated, because
+	// the requested cloud permissions are scoped to the bucket read from the storage secret.
+	if tokenCCOAuthEnv != nil && tempo.Spec.Storage.Secret.CredentialMode == v1alpha1.CredentialModeTokenCCO {
+		var bucket string
+		if params.StorageParams.S3 != nil {
+			bucket = params.StorageParams.S3.Bucket
+		}
+
+		ccoObjects, err := cloudcredentials.BuildCredentialsRequest(&tempo, tempo.Spec.ServiceAccount, bucket, tokenCCOAuthEnv)
+		if err != nil {
+			return err
+		}
+
+		ownedCCOObjects, err := r.findCCOOwnedByTempoOperator(ctx, tempo)
+		if err != nil {
+			return err
+		}
+
+		err = reconcileManagedObjects(ctx, r.Client, &tempo, r.Scheme, ccoObjects, ownedCCOObjects)
+
+		if err != nil {
+			return err
 		}
 	}
 
@@ -268,7 +275,7 @@ func (r *TempoStackReconciler) findObjectsOwnedByTempoOperator(ctx context.Conte
 			return nil, fmt.Errorf("error listing service monitors: %w", err)
 		}
 		for i := range servicemonitorList.Items {
-			ownedObjects[servicemonitorList.Items[i].GetUID()] = servicemonitorList.Items[i]
+			ownedObjects[servicemonitorList.Items[i].GetUID()] = &servicemonitorList.Items[i]
 		}
 
 		prometheusRulesList := &monitoringv1.PrometheusRuleList{}
@@ -277,7 +284,7 @@ func (r *TempoStackReconciler) findObjectsOwnedByTempoOperator(ctx context.Conte
 			return nil, fmt.Errorf("error listing prometheus rules: %w", err)
 		}
 		for i := range prometheusRulesList.Items {
-			ownedObjects[prometheusRulesList.Items[i].GetUID()] = prometheusRulesList.Items[i]
+			ownedObjects[prometheusRulesList.Items[i].GetUID()] = &prometheusRulesList.Items[i]
 		}
 	}
 

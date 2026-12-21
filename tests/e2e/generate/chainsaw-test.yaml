@@ -14,10 +14,10 @@ spec:
     - script:
         timeout: 60s
         content: |
-          RELATED_IMAGE_TEMPO=docker.io/grafana/tempo:2.7.0 \
-          RELATED_IMAGE_TEMPO_QUERY=docker.io/grafana/tempo-query:2.7.0 \
-          RELATED_IMAGE_TEMPO_GATEWAY=quay.io/observatorium/api:main-2024-11-05-28e4c83 \
-          RELATED_IMAGE_TEMPO_GATEWAY_OPA=quay.io/observatorium/opa-openshift:main-2024-10-09-7237863 \
+          RELATED_IMAGE_TEMPO=docker.io/grafana/tempo:2.10.11 \
+          RELATED_IMAGE_TEMPO_QUERY=docker.io/grafana/tempo-query:2.10.11 \
+          RELATED_IMAGE_TEMPO_GATEWAY=quay.io/observatorium/api:main-2026-10-13-d17ce87 \
+          RELATED_IMAGE_TEMPO_GATEWAY_OPA=quay.io/observatorium/opa-openshift:main-2026-09-22-cc6817a \
           ../../../bin/manager generate --config config.yaml --cr cr.yaml --output generated.yaml
     - command:
         timeout: 60s

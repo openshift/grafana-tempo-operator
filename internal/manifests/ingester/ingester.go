@@ -9,10 +9,10 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/grafana/tempo-operator/api/tempo/v1alpha1"
-	"github.com/grafana/tempo-operator/internal/manifests/manifestutils"
-	"github.com/grafana/tempo-operator/internal/manifests/memberlist"
-	"github.com/grafana/tempo-operator/internal/manifests/naming"
+	"github.com/grafana-community/tempo-operator/api/tempo/v1alpha1"
+	"github.com/grafana-community/tempo-operator/internal/manifests/manifestutils"
+	"github.com/grafana-community/tempo-operator/internal/manifests/memberlist"
+	"github.com/grafana-community/tempo-operator/internal/manifests/naming"
 )
 
 const (
@@ -99,7 +99,7 @@ func statefulSet(params manifestutils.Params) (*v1.StatefulSet, error) {
 					ServiceAccountName: tempo.Spec.ServiceAccount,
 					NodeSelector:       cfg.NodeSelector,
 					Tolerations:        cfg.Tolerations,
-					Affinity:           manifestutils.DefaultAffinity(labels),
+					Affinity:           manifestutils.ConfigureAffinity(labels, cfg.PodAntiAffinity),
 					Containers: []corev1.Container{
 						{
 							Name:  "tempo",
