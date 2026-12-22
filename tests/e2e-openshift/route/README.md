@@ -319,7 +319,7 @@ TEMPO_NAMESPACE=$(oc get pods -A \
 # Execute comprehensive must-gather
 oc adm must-gather \
   --dest-dir=$MUST_GATHER_DIR \
-  --image=ghcr.io/grafana/tempo-operator/must-gather:latest \
+  --image=ghcr.io/grafana-community/tempo-operator/must-gather:latest \
   -- /usr/bin/must-gather --operator-namespace $TEMPO_NAMESPACE
 ```
 
