@@ -58,7 +58,7 @@ fi
 
 GH_USER=$(gh api user -q .login)
 BRANCH="update-tempo-operator-to-$VERSION"
-MESSAGE="Update the tempo to $VERSION"
+MESSAGE="Update tempo-operator to $VERSION"
 BODY="Release tempo-operator \`$VERSION\`.
 
 cc $REVIEWERS
@@ -81,7 +81,7 @@ publish() {
     local clone_dir="$CACHE_DIR/$repo"
 
     info "[$org_repo] syncing $GH_USER/$repo"
-    gh repo fork "$org_repo" --clone=false --remote=false >/dev/null
+    gh repo fork "$org_repo" --clone=false >/dev/null
     gh repo sync "$GH_USER/$repo" --source "$org_repo" --force
 
     local default_branch
